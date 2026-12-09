@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#2A0E5C">
+<title>Je joue ! — Anne-Lise & Gatien, 18 ans</title>
+<link rel="stylesheet" href="style.css">
+<style>
+body{font-size:17px}
+.screen{flex-direction:column;align-items:center;justify-content:center;padding:20px 20px 90px;text-align:center;gap:16px}
+.logo{font-size:30px;font-weight:700;line-height:1.05}
+.logo .amp{color:var(--sun)}
+.logo small{display:block;font-size:16px;font-weight:500;opacity:.85;margin-top:6px}
+.duo{display:flex;gap:10px;justify-content:center}
+.duo img{width:96px;height:120px;object-fit:cover;border-radius:14px;border:4px solid #fff;box-shadow:0 8px 18px rgba(0,0,0,.35)}
+.duo img:first-child{transform:rotate(-6deg)}.duo img:last-child{transform:rotate(6deg)}
+input.name{font-family:inherit;font-size:22px;font-weight:600;padding:14px 18px;border-radius:16px;border:0;width:100%;max-width:340px;text-align:center;color:var(--ink);outline:4px solid transparent}
+input.name:focus{outline-color:var(--sun)}
+.btn{font-size:20px;width:100%;max-width:340px}
+.msg{font-size:20px;font-weight:600;line-height:1.3}
+.small{font-size:14px;opacity:.75}
+.big-emo{font-size:72px;animation:pulse 1.6s infinite}
+#q.screen{justify-content:flex-start;padding:36px 12px 80px}
+.qhead{width:100%;display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:15px}
+.qtime{background:var(--sun);color:var(--ink);border-radius:999px;padding:4px 12px;min-width:52px}
+.qtxt{font-size:19px;font-weight:600;line-height:1.25;padding:4px 6px;min-height:48px;display:flex;align-items:center}
+.grid{flex:1;width:100%;display:grid;grid-template-rows:repeat(4,1fr);gap:10px;max-height:72vh}
+.opt{border:0;border-radius:18px;color:#fff;font-family:inherit;font-size:18px;font-weight:600;display:flex;align-items:center;gap:14px;padding:8px 16px;text-align:left;box-shadow:0 6px 0 rgba(0,0,0,.25);transition:transform .1s,opacity .3s;animation:pop .35s both}
+.opt:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.opt .shape-ico{width:38px;height:38px;flex:none}
+.opt.off{opacity:.25}
+.opt.chosen{outline:5px solid #fff}
+.res{width:100%;max-width:360px;border-radius:24px;padding:26px 18px;animation:pop .5s}
+.res.ok{background:linear-gradient(135deg,#00BFA6,#00897B)}
+.res.ko{background:linear-gradient(135deg,#FF3D8B,#C2185B);animation:pop .5s,shake .5s .5s}
+.res.none{background:rgba(255,255,255,.15)}
+.res h2{font-size:32px}
+.res .pts{font-size:42px;font-weight:700;color:var(--sun);margin:8px 0}
+.res .line{font-size:17px;margin-top:6px}
+.rankbox{background:rgba(255,255,255,.15);border-radius:20px;padding:14px 22px;font-size:18px;font-weight:600}
+.rankbox b{font-size:34px;color:var(--sun);display:block}
+.conn{position:fixed;top:8px;right:10px;font-size:12px;opacity:.7;z-index:5}
+.me{position:fixed;top:8px;left:10px;font-size:13px;font-weight:600;opacity:.85;z-index:5}
+</style>
+</head>
+<body>
+<div class="blobs"><span style="width:60vw;height:60vw;left:-20%;top:-10%;background:#FF3D8B"></span><span style="width:50vw;height:50vw;right:-15%;bottom:-5%;background:#00BFA6;animation-delay:-5s"></span></div>
+<div class="conn" id="conn">⏳</div><div class="me" id="me"></div>
+
+<section class="screen on" id="join">
+  <div class="duo"><img src="img/annelise.jpg" alt=""><img src="img/gatien.jpg" alt=""></div>
+  <div class="logo">Anne-Lise <span class="amp">&amp;</span> Gatien<small>Le grand quiz des 18 ans 🎉</small></div>
+  <input class="name" id="name" maxlength="18" placeholder="Ton prénom / pseudo" autocomplete="off">
+  <button class="btn" id="go">Je joue ! 🚀</button>
+  <div class="small" id="jstate"></div>
+</section>
+
+<section class="screen" id="wait">
+  <div class="big-emo" id="wemo">🎉</div>
+  <div class="msg" id="wmsg">Tu es dans la partie !<br>Regarde le grand écran 👀</div>
+  <div class="small" id="wsub"></div>
+</section>
+
+<section class="screen" id="q">
+  <div class="qhead"><span id="qn">Q1/35</span><span class="qtime" id="qt">20</span></div>
+  <div class="qtxt" id="qtxt"></div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section class="screen" id="res">
+  <div class="res" id="resbox"></div>
+  <div class="rankbox" id="rankbox"></div>
+</section>
+
+<script src="lib/mqtt.min.js"></script>
+<script src="lib/confetti.browser.js"></script>
+<script src="common.js"></script>
+<script>
+(function(){
+const $ = id => document.getElementById(id);
+const host = new URLSearchParams(location.search).get("g");
+let pid = localStorage.getItem("alg18-pid"); if (!pid) { pid = "p" + Math.random().toString(36).slice(2,12); localStorage.setItem("alg18-pid", pid); }
+let name = localStorage.getItem("alg18-name") || "";
+let welcomed = false, curQ = -1, qEnd = 0, qInt = null, joined = false, retry = 0;
+$("name").value = name;
+
+function show(id){ document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on", s.id===id)); }
+function wait(emo, msg, sub){ $("wemo").textContent = emo; $("wmsg").innerHTML = msg; $("wsub").textContent = sub||""; show("wait"); }
+function vib(p){ try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} }
+
+if (!host) { $("jstate").textContent = "⚠️ Scanne le QR code affiché sur le grand écran pour rejoindre la partie."; $("go").disabled = true; }
+
+$("go").onclick = () => {
+  const n = $("name").value.trim();
+  if (!n) { $("name").focus(); $("name").style.animation="shake .4s"; setTimeout(()=>$("name").style.animation="",500); return; }
+  name = n; localStorage.setItem("alg18-name", n); joined = true;
+  $("jstate").textContent = "Connexion…"; $("go").disabled = true;
+  connect();
+};
+$("name").addEventListener("keydown", e => { if (e.key==="Enter") $("go").click(); });
+
+const T = "alg18/" + host;
+let clients = [], seenId = new Set(), midN = 0;
+function nconn(){ return clients.filter(c=>c.connected).length; }
+function ind(){ const n = nconn(); $("conn").textContent = n ? "🟢 " + n + "/" + clients.length : "🔴 hors ligne"; }
+function pub(msg){
+  msg.pid = pid; msg.mid = pid + "-" + Date.now().toString(36) + "-" + (++midN);
+  const body = JSON.stringify(msg); let ok = false;
+  clients.forEach(c => { if (c.connected) { c.publish(T + "/h", body, { qos: 1 }); ok = true; } });
+  return ok;
+}
+function hello(){ pub({ t:"hello", name }); }
+function connect(){
+  if (clients.length) return;
+  $("conn").textContent = "⏳ connexion";
+  clients = BROKERS.map(url => {
+    const c = mqttConnect(url);
+    c.on("connect", () => { ind(); c.subscribe(T + "/p/" + pid, { qos: 1 }, () => { if (!welcomed) hello(); }); });
+    c.on("offline", ind); c.on("close", ind); c.on("error", ()=>{});
+    c.on("message", (t, buf) => { let d; try { d = JSON.parse(buf.toString()); } catch(e){ return; } if (d.id) { if (seenId.has(d.id)) return; seenId.add(d.id); } onMsg(d); });
+    return c;
+  });
+}
+// relances : tant que l'écran ne nous a pas répondu, on redit bonjour ; puis un petit signe de vie régulier
+setInterval(() => {
+  if (!joined || !nconn()) return;
+  if (!welcomed) { hello(); $("jstate").textContent = "En attente de l'écran du quiz… (vérifie qu'il est bien ouvert)"; }
+  else pub({ t:"ping" });
+}, 4000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && joined) clients.forEach(c => { if (!c.connected) { try{ c.reconnect(); }catch(e){} } }); });
+
+function onMsg(d){
+  if (!d || !d.t) return;
+  if (d.t === "welcome") { welcomed = true; $("me").textContent = "👤 " + d.name; }
+  if (d.t === "who") { hello(); }
+  if (d.t === "kicked") { joined=false; clients.forEach(c=>{try{c.end(true);}catch(e){}}); wait("👋","Tu as été retiré de la partie.",""); return; }
+  if (d.t === "lobby") wait("🎉", "C'est bon, tu es inscrit·e !<br>Le quiz va bientôt commencer 👀", "Garde cette page ouverte.");
+  if (d.t === "q") showQ(d);
+  if (d.t === "ack") { wait("🤞", "Réponse envoyée !", "Patience… on attend les autres."); }
+  if (d.t === "reveal") showRes(d);
+  if (d.t === "board") { clearInterval(qInt); wait("🏆", `Tu es <b style="color:var(--sun);font-size:34px">${d.rank}<sup>${d.rank===1?"er":"e"}</sup></b> sur ${d.nb}`, d.score.toLocaleString("fr-FR") + " points"); }
+  if (d.t === "wait") { clearInterval(qInt); wait("🥁", esc(d.msg), "Les yeux sur le grand écran !"); }
+  if (d.t === "end") showEnd(d);
+}
+function showQ(d){
+  curQ = d.qi; qEnd = performance.now() + d.ms;
+  if (d.answered) { wait("🤞","Réponse envoyée !","Patience… on attend les autres."); return; }
+  $("qn").textContent = `Question ${d.n}/${d.total}`;
+  $("qtxt").textContent = d.q;
+  $("grid").innerHTML = d.opts.map((o,k)=>`<button class="opt" data-k="${k}" style="background:${SHAPES[k].color};animation-delay:${k*.06}s"><span class="shape-ico">${SHAPES[k].svg}</span><span>${esc(o)}</span></button>`).join("");
+  [...$("grid").children].forEach(b => b.onclick = () => answer(Number(b.dataset.k), b));
+  show("q"); vib(40);
+  clearInterval(qInt);
+  qInt = setInterval(()=>{ const s = Math.max(0, Math.ceil((qEnd-performance.now())/1000)); $("qt").textContent = s; if (s<=0) { clearInterval(qInt); if ($("q").classList.contains("on")) wait("⏰","Temps écoulé !","Regarde le grand écran…"); } }, 200);
+}
+function answer(k, b){
+  if (!nconn()) { $("conn").textContent = "🔴 pas connecté"; return; }
+  [...$("grid").children].forEach(x => { x.disabled = true; x.classList.toggle("off", x!==b); x.classList.toggle("chosen", x===b); });
+  pub({ t:"answer", qi:curQ, choice:k }); vib(25);
+}
+function showRes(d){
+  clearInterval(qInt);
+  const box = $("resbox");
+  if (d.ok) {
+    box.className = "res ok";
+    box.innerHTML = `<h2>Bravo ! 🎉</h2><div class="pts">+${d.gain}</div>` + (d.streak>=2 ? `<div class="line">🔥 ${d.streak} bonnes réponses d'affilée !</div>` : "");
+    confetti({ particleCount: 70, spread: 70, origin:{y:.6} }); vib([30,40,30]);
+  } else if (d.answered) {
+    box.className = "res ko"; box.innerHTML = `<h2>Raté ! 😅</h2><div class="line">La bonne réponse était :<br><b>${esc(d.good)}</b></div>`; vib(200);
+  } else {
+    box.className = "res none"; box.innerHTML = `<h2>Trop tard ! ⏰</h2><div class="line">La bonne réponse était :<br><b>${esc(d.good)}</b></div>`;
+  }
+  $("rankbox").innerHTML = `<b>${d.rank}<sup>${d.rank===1?"er":"e"}</sup> / ${d.nb}</b>${d.score.toLocaleString("fr-FR")} points`;
+  show("res");
+}
+function showEnd(d){
+  clearInterval(qInt);
+  const emo = d.rank===1 ? "🏆" : d.rank===2 ? "🥈" : d.rank===3 ? "🥉" : "🎂";
+  wait(emo, `${d.rank<=3 ? "Sur le podium !!" : "Merci d'avoir joué !"}<br>Tu termines <b style="color:var(--sun);font-size:34px">${d.rank}<sup>${d.rank===1?"er":"e"}</sup></b> sur ${d.nb}`, d.score.toLocaleString("fr-FR") + " points · Joyeux anniversaire Anne-Lise & Gatien ! 🎉");
+  if (d.rank<=3) confetti({ particleCount: 200, spread: 120, origin:{y:.6} });
+}
+
+// reconnexion automatique si le joueur avait déjà rejoint cette partie
+if (host && name && localStorage.getItem("alg18-game") === host) { joined = true; $("go").disabled = true; $("jstate").textContent = "Reconnexion…"; connect(); }
+if (host) localStorage.setItem("alg18-game", host);
+})();
+</script>
+</body>
+</html>

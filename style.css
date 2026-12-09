@@ -1,0 +1,24 @@
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap");
+:root{
+  --bg1:#2A0E5C; --bg2:#5B1496; --pink:#FF3D8B; --orange:#FF8A00; --violet:#8A4FFF; --teal:#00BFA6; --sun:#FFD23F;
+  --ink:#1D0B3A; --card:rgba(255,255,255,.12);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"Fredoka","Trebuchet MS",system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 20% 10%,#7a1fb8 0,transparent 45%),radial-gradient(circle at 85% 90%,#c2185b 0,transparent 45%),linear-gradient(135deg,var(--bg1),var(--bg2));overflow:hidden;-webkit-tap-highlight-color:transparent}
+.blobs{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+.blobs span{position:absolute;border-radius:50%;filter:blur(2px);opacity:.18;animation:float 14s ease-in-out infinite}
+.blobs .sh{position:absolute;opacity:.16;animation:spin 22s linear infinite}
+@keyframes float{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(40px,-60px) scale(1.15)}}
+@keyframes spin{from{transform:rotate(0) translateY(0)}50%{transform:rotate(180deg) translateY(-30px)}to{transform:rotate(360deg) translateY(0)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.screen{position:fixed;inset:0;z-index:1;display:none}
+.screen.on{display:flex}
+.btn{font-family:inherit;font-weight:700;border:0;border-radius:999px;cursor:pointer;padding:.7em 1.6em;font-size:1.1rem;color:var(--ink);background:var(--sun);box-shadow:0 6px 0 #c99a00;transition:transform .1s}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #c99a00}
+.btn.ghost{background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+.shape-ico{display:inline-flex;align-items:center;justify-content:center}
+.shape-ico svg{width:100%;height:100%}
