@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#1426b8">
+<title>Karaoké — choisis ta chanson</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bleu:#1426b8;--nuit:#0b1566;--clair:#c9d1ff;--jaune:#ffd83d}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:var(--bleu);color:#fff;font:500 17px/1.4 "Bricolage Grotesque",system-ui,sans-serif;padding:20px 16px calc(40px + env(safe-area-inset-bottom))}
+main,header{max-width:560px;margin:0 auto}h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:800;line-height:1.1}
+h1{font-size:38px;text-wrap:balance}h2{font-size:24px}h3{font-size:18px;color:var(--jaune);margin:22px 0 4px}
+button,input{font:inherit}button{min-height:46px;cursor:pointer;border:2px solid var(--clair);background:none;color:#fff;border-radius:8px;padding:8px 16px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}button:disabled{opacity:.5}
+.fort{background:var(--jaune);border-color:var(--jaune);color:var(--nuit);font-weight:800}
+input{width:100%;font-size:17px;padding:13px;border:0;border-radius:8px;background:#fff;color:var(--nuit)}input::placeholder{color:#5c66a8}
+label{font-weight:800;display:block;margin-bottom:6px}
+#entree{display:grid;gap:20px;padding-top:10vh}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px}header button{min-height:38px;padding:4px 12px;font-size:15px}
+.barre{background:var(--nuit);border-radius:8px;padding:14px;margin-bottom:18px;display:grid;gap:10px}.barre.toi{background:var(--jaune);color:var(--nuit)}.barre.toi .doux{color:var(--nuit)}
+.doux{color:var(--clair);font-size:15px}.rang{display:flex;gap:10px;align-items:center;justify-content:space-between}.rang>div{min-width:0;overflow-wrap:anywhere}.rang button{min-height:40px;padding:4px 12px;flex:none;font-size:15px}
+.chercher{display:flex;gap:8px}.chercher button{flex:none}
+ul{list-style:none;margin:0;padding:0}
+.choix{width:100%;text-align:left;border:0;border-bottom:1px solid #4b5ad6;border-radius:0;padding:11px 0;display:flex;gap:12px;align-items:center}.choix>span{min-width:0;overflow-wrap:anywhere}
+.choix b{display:block;line-height:1.2}.choix small{color:var(--clair);font-size:15px}.choix img{width:96px;height:54px;object-fit:cover;border-radius:4px;flex:none;background:var(--nuit)}
+#res{margin-top:12px}#info{margin:12px 0;font-weight:800;color:var(--jaune);min-height:1.4em}
+#dlg{border:0;border-radius:8px;background:#fff;color:var(--nuit);width:min(440px,calc(100% - 32px));padding:22px}#dlg::backdrop{background:#0b1566cc}
+#dlg>div{display:grid;gap:14px}#dlg button{border-color:var(--nuit);color:var(--nuit)}
+</style></head><body>
+<main id="entree" hidden><h1>Prêt à chanter ?</h1><form id="fnom" style="display:grid;gap:16px"><div><label for="nom">Ton prénom</label><input id="nom" maxlength="30" autocomplete="given-name" placeholder="À deux ? Mets les deux prénoms" required></div><button class="fort">Choisir une chanson</button></form></main>
+<div id="appli" hidden><header><h2 id="moi"></h2><button id="chg">Changer</button></header><main>
+ <section class="barre" id="barre"></section>
+ <form class="chercher" id="frech"><input id="q" enterkeyhint="search" aria-label="Titre, artiste ou lien YouTube" placeholder="Titre et artiste"><button class="fort" id="bq">Chercher</button></form>
+ <p id="info" role="status"></p><ul id="res"></ul><button id="retour" hidden style="margin-top:14px">Revenir à la liste</button><div id="liste"></div></main></div>
+<dialog id="dlg"><div><h2 id="dt"></h2><p id="dm" role="status"></p><button class="fort" id="dok">Je la chante</button><button id="dno">Annuler</button></div></dialog>
+<script src="lib/mqtt.min.js"></script><script src="chansons.js"></script>
+<script>
+const $=id=>document.getElementById(id),P=new URLSearchParams(location.search),room=P.get("s")||"";
+const LS={get(k){try{return localStorage.getItem("kara_"+k)}catch(e){return null}},set(k,v){try{localStorage.setItem("kara_"+k,v)}catch(e){}}};
+const rid=n=>{const a="abcdefghjkmnpqrstuvwxyz23456789";return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>a[x%a.length]).join("")};
+const BROKERS=P.get("brk")?P.get("brk").split(","):["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+let pid=LS.get("pid");if(!pid){pid=rid(12);LS.set("pid",pid)} let nom=LS.get("nom")||"", E=null, vuA=0;
+const T="kara26/"+room, attente={};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const clients=/^\w{6,20}$/.test(room)?BROKERS.map(u=>{const c=mqtt.connect(u,{clientId:"kp_"+rid(12),reconnectPeriod:2500,connectTimeout:8000,keepalive:20,clean:true});
+  c.on("connect",()=>c.subscribe([T+"/h",T+"/p/"+pid]));c.on("error",()=>{});
+  c.on("message",(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}
+    if(t===T+"/h"){if(E&&d.ts<=E.ts)return;const av=E;E=d;vuA=Date.now();etat(av)}else if(attente[d.r]){attente[d.r](d);delete attente[d.r]}});return c}):[];
+function envoie(d){return new Promise((ok,ko)=>{d.i=rid(12);d.p=pid;const m=JSON.stringify(d);let n=0;
+  const go=()=>{if(!attente[d.i])return;if(n++>9){delete attente[d.i];return ko(Error("Le grand écran ne répond pas. Vérifie ta connexion et réessaie."))}clients.forEach(c=>{if(c.connected)c.publish(T+"/c",m)});setTimeout(go,n<2?1500:2500)};
+  attente[d.i]=r=>r.err?ko(Error(r.err)):ok(r);go()})}
+function etat(av){const b=$("barre");b.textContent="";b.className="barre";
+  if(!clients.length)return b.append(el("p",null,"Scanne le QR code du grand écran pour rejoindre le karaoké."));
+  if(!E)return b.append(el("p",null,"Connexion au grand écran…"));
+  if(!E.on||Date.now()-vuA>45000)return b.append(el("p",null,"Le grand écran n'est pas prêt. Patiente un instant."));
+  const moi=E.cur&&E.cur.p===pid;
+  if(moi){b.classList.add("toi");b.append(el("h2",null,"C'est à toi !"),el("p",null,E.cur.t));if((!av||!av.cur||av.cur.id!==E.cur.id)&&navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}}
+  else b.append(el("p",null,E.cur?"Au micro : "+E.cur.n:"Le micro est libre."));
+  E.q.forEach((x,i)=>{if(x.p!==pid)return;const r=el("div","rang"),g=el("div");g.append(el("div",null,x.t),el("div","doux",i?"Encore "+(i+1)+" passages avant toi":"Tu es le prochain passage"));
+    const a=el("button",null,"Annuler");a.setAttribute("aria-label","Annuler "+x.t);a.onclick=()=>{a.disabled=true;envoie({t:"del",id:x.id}).catch(e=>{a.disabled=false;$("info").textContent=e.message})};r.append(g,a);b.append(r)})}
+setInterval(()=>{if(!E||Date.now()-vuA>45000)etat(E)},5000);
+const montre=()=>{$("entree").hidden=!!nom;$("appli").hidden=!nom;$("moi").textContent=nom;etat(E)};
+$("fnom").onsubmit=e=>{e.preventDefault();const v=$("nom").value.trim();if(v){nom=v;LS.set("nom",v);montre()}};
+$("chg").onclick=()=>{$("nom").value=nom;nom="";montre();$("nom").focus()};
+let choix=null,envoi=false;
+function propose(titre,d){choix=d;$("dt").textContent=titre;$("dm").textContent="";$("dok").hidden=false;$("dok").disabled=false;$("dok").textContent="Je la chante";$("dno").textContent="Annuler";$("dlg").showModal()}
+$("dok").onclick=async()=>{if(envoi)return;envoi=true;const d=choix;$("dok").disabled=true;$("dm").textContent="Envoi au grand écran…";
+  try{const r=await envoie({t:"add",n:nom,...d});if(choix===d){$("dm").textContent=r.pos>0?"C'est noté ! Ta place dans la file : "+r.pos+".":"C'est à toi, prends le micro !";$("dok").hidden=true;$("dno").textContent="Fermer"}$("q").value="";liste()}
+  catch(e){if(choix===d){$("dm").textContent=e.message;$("dok").disabled=false;$("dok").textContent="Réessayer"}}envoi=false};
+$("dno").onclick=()=>{choix=null;$("dlg").close();if($("dok").hidden)scrollTo(0,0)};
+function ligne(b,s,img,fn){const li=el("li"),bt=el("button","choix");bt.type="button";if(img){const i=el("img");i.src="https://i.ytimg.com/vi/"+img+"/mqdefault.jpg";i.alt="";i.loading="lazy";bt.append(i)}const x=el("span");x.append(el("b",null,b),el("small",null,s));bt.append(x);bt.onclick=fn;li.append(bt);return li}
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function liste(f){const L=$("liste");L.textContent="";$("res").textContent="";$("retour").hidden=true;$("info").textContent="";L.hidden=false;let k=0;const n=norm(f||"");
+  for(const g of CHANSONS){const u=el("ul");g.titres.forEach(c=>{const i=k++;if(!n||n.split(" ").every(w=>norm(c.join(" ")).includes(w)))u.append(ligne(c[1],c[0],null,()=>propose(c[1],{k:i})))});if(u.children.length)L.append(el("h3",null,g.style),u)}
+  if(n&&!L.children.length)$("info").textContent="Pas dans la liste. Appuie sur Chercher."}
+$("q").oninput=()=>liste($("q").value);$("retour").onclick=()=>{$("q").value="";liste()};
+$("frech").onsubmit=async e=>{e.preventDefault();const q=$("q").value.trim();if(!q)return;$("q").blur();
+  const m=/youtu/.test(q)&&q.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);if(m)return propose("Chanter cette vidéo YouTube ?",{v:m[1]});
+  $("bq").disabled=true;$("liste").hidden=true;$("res").textContent="";$("info").textContent="Recherche…";
+  try{const r=(await envoie({t:"search",q})).res;$("info").textContent=r.length?"Choisis ta version":"Rien trouvé. Ajoute le nom de l'artiste.";
+    r.forEach(x=>$("res").append(ligne(x.t,x.c,x.v,()=>propose(x.t,{v:x.v,ti:x.t,alts:r.filter(y=>y!==x).map(y=>y.v)}))))}
+  catch(er){$("info").textContent=er.message}$("retour").hidden=false;$("bq").disabled=false};
+liste();montre();
+</script></body></html>

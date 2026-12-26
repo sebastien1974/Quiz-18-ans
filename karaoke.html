@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<title>Karaoké — grand écran</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bleu:#1426b8;--nuit:#0b1566;--clair:#c9d1ff;--jaune:#ffd83d;--blanc:#fff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bleu);color:var(--blanc);font:500 18px/1.4 "Bricolage Grotesque",system-ui,sans-serif}
+h1,h2,p{margin:0}h1,h2{font-weight:800;line-height:1.05;text-wrap:balance}
+button,input{font:inherit}button{cursor:pointer;border:2px solid var(--clair);background:none;color:#fff;border-radius:8px;padding:9px 14px}
+button:hover{background:var(--nuit)}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--jaune);outline-offset:2px}
+button.fort{background:var(--jaune);border-color:var(--jaune);color:var(--nuit);font-weight:800}button:disabled{opacity:.45;cursor:default}
+a{color:var(--jaune)}
+#depart{min-height:100%;display:grid;place-items:center;padding:32px}
+#depart>div{width:min(680px,100%);display:grid;gap:20px}
+#depart h1{font-size:64px}
+label{font-weight:800}
+#cle{width:100%;padding:13px;border-radius:8px;border:0;color:var(--nuit);background:#fff}
+.ligne{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.info{color:var(--clair)}.msg{min-height:1.4em;font-weight:800;color:var(--jaune)}
+#scene{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:minmax(0,1fr) auto}
+#zone{position:relative;background:var(--bleu);overflow:hidden;min-width:0}
+#video,#video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#video{background:#000}
+.plein{position:absolute;inset:0;background:var(--bleu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:40px;text-align:center}
+#attente h1{font-size:clamp(40px,6vw,92px)}
+.qr{background:#fff;padding:14px;border-radius:8px;line-height:0}.qr img{width:100%;height:auto;image-rendering:pixelated}
+#attente .qr{width:min(40vh,36vw)}
+#annonce .nom{font-size:clamp(48px,9vw,150px);font-weight:800;line-height:1.05;position:relative;max-width:100%;overflow-wrap:anywhere;
+ background:linear-gradient(90deg,var(--jaune) 50%,#fff 50%) 100% 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+#annonce .nom.go{animation:chante var(--d,10s) linear forwards}
+@keyframes chante{to{background-position:0 0}}
+#annonce h2{font-size:clamp(26px,3.6vw,56px)}
+aside{background:var(--nuit);padding:20px;display:flex;flex-direction:column;gap:16px;overflow:auto;min-height:0}
+aside .qr{width:190px;align-self:center;flex:none}aside h2{font-size:24px}
+#file{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+#file li{display:grid;gap:3px}#file b{font-size:20px;line-height:1.15;overflow-wrap:anywhere}#file span{color:var(--clair);font-size:16px;overflow-wrap:anywhere}
+#file .act{display:flex;gap:6px;margin-top:3px}#file .act button{padding:3px 10px;font-size:14px;border-width:1px}
+footer{grid-column:1/-1;background:var(--nuit);border-top:2px solid var(--bleu);padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#etat{margin-left:auto;font-size:15px;color:var(--clair)}
+#toast{position:fixed;right:16px;bottom:84px;width:298px;background:var(--jaune);color:var(--nuit);font-weight:800;padding:12px 18px;border-radius:8px;z-index:9;overflow-wrap:anywhere}
+@media(max-width:800px){#scene{grid-template-columns:1fr;grid-template-rows:55vh 1fr auto}}
+@media(prefers-reduced-motion:reduce){#annonce .nom.go{animation-timing-function:steps(5)}}
+</style></head><body>
+<main id="depart"><div>
+ <h1>Karaoké</h1>
+ <p>Cette page est le grand écran. Colle ta clé YouTube, prépare la liste, puis démarre.</p>
+ <div><label for="cle">Clé YouTube</label><input id="cle" type="password" autocomplete="off" spellcheck="false" placeholder="Commence par AIza…"></div>
+ <p class="info">Elle reste dans ce navigateur : elle n'est ni publiée ni envoyée aux téléphones.</p>
+ <div class="ligne"><button class="fort" id="go">Démarrer la soirée</button><button id="prep">Préparer la liste</button><button id="vider">Vider la file</button></div>
+ <p class="msg" id="msg" role="status"></p>
+ <p class="info" id="prepinfo"></p>
+</div></main>
+<div id="scene" hidden>
+ <div id="zone"><div id="video"><div id="yt"></div></div>
+  <section class="plein" id="attente"><h1>À qui le micro ?</h1><div class="qr" data-qr></div><p id="lien"></p></section>
+  <section class="plein" id="annonce" hidden><p id="chap">Au micro</p><div class="nom" id="anom"></div><h2 id="atitre"></h2><button class="fort" id="now">Lancer maintenant</button></section>
+ </div>
+ <aside><div class="qr" id="qrpetit" data-qr hidden></div><h2 id="ftitre">Ensuite</h2><p class="info" id="vide">Personne dans la file. Scanne le QR code pour choisir une chanson.</p><ul id="file"></ul></aside>
+ <footer><button id="pause">Pause</button><button id="redo">Recommencer</button><button id="autre">Autre version</button><button id="suiv">Chanson suivante</button><button id="auto"></button><button id="fs">Plein écran</button><span id="etat"></span></footer>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="lib/mqtt.min.js"></script><script src="lib/qrcode.js"></script><script src="chansons.js"></script>
+<script>
+const $=id=>document.getElementById(id), P=new URLSearchParams(location.search);
+const LS={get(k,d){try{const v=localStorage.getItem("kara_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("kara_"+k,JSON.stringify(v))}catch(e){}}};
+const rid=n=>{const a="abcdefghjkmnpqrstuvwxyz23456789";return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>a[x%a.length]).join("")};
+const cut=(s,n)=>String(s==null?"":s).replace(/\s+/g," ").trim().slice(0,n), VID=/^[\w-]{11}$/;
+const BROKERS=P.get("brk")?P.get("brk").split(","):["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+const MAX=3, DELAI=+(P.get("delai")||10);
+let room=LS.get("room")||rid(12);LS.set("room",room);
+const T="kara26/"+room;
+let S=LS.get("etat",{q:[],cur:null}); if(S.cur){S.q.unshift(S.cur);S.cur=null}
+let auto=LS.get("auto",true), key=LS.get("cle",""), started=false, jouant=false, yt=null, ytPret=false, timer=null, seq=0;
+const CAT=CHANSONS.flatMap(g=>g.titres);
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+
+/* ---------- YouTube : recherche ---------- */
+const JOUR=864e5; let cache=LS.get("cache",{});
+for(const k in cache) if(Date.now()-cache[k].t>29*JOUR) delete cache[k];
+async function api(path,params){
+  const u=new URL("https://www.googleapis.com/youtube/v3/"+path); params.key=key; for(const k in params)u.searchParams.set(k,params[k]);
+  let r; try{r=await fetch(u)}catch(e){throw Error("YouTube ne répond pas. Vérifie la connexion internet.")}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=j.error||{},why=JSON.stringify(e);
+    const er=Error(/quota|rateLimit/i.test(why)?"Les 100 recherches du jour sont épuisées. Colle plutôt un lien YouTube.":
+      /API_KEY_INVALID|keyInvalid|not valid/i.test(why)?"Cette clé YouTube n'est pas valable. Recopie-la en entier.":
+      /SERVICE_DISABLED|accessNotConfigured|has not been used/i.test(why)?"L'API « YouTube Data API v3 » n'est pas encore activée chez Google.":
+      /referer|referrer/i.test(why)?"La clé refuse cette adresse. Autorise "+location.origin+"/* chez Google.":"YouTube a refusé la demande ("+r.status+").");
+    er.quota=/quota|rateLimit/i.test(why); throw er}
+  return j}
+const ta=document.createElement("textarea"), dec=s=>{ta.innerHTML=s;return ta.value};
+const enCours={};
+function chercher(q){const k=norm(q); if(cache[k])return Promise.resolve(cache[k].r); if(!key)return Promise.reject(Error("La recherche n'est pas activée. Colle un lien YouTube."));
+  return enCours[k]=enCours[k]||(async()=>{try{
+    const j=await api("search",{part:"snippet",type:"video",videoEmbeddable:"true",maxResults:"15",regionCode:"FR",relevanceLanguage:"fr",safeSearch:"moderate",q:/karaok/i.test(q)?q:q+" karaoké"});
+    let r=(j.items||[]).filter(x=>x.id&&VID.test(x.id.videoId)).map(x=>({v:x.id.videoId,t:cut(dec(x.snippet.title),110),c:cut(dec(x.snippet.channelTitle),50)}));
+    if(r.length)try{const d=await api("videos",{part:"status,contentDetails",id:r.map(x=>x.v).join(",")});const ok={};
+      for(const x of d.items||[]){const g=x.contentDetails&&x.contentDetails.regionRestriction||{};ok[x.id]=x.status.embeddable!==false&&!(g.blocked||[]).includes("FR")&&(!g.allowed||g.allowed.includes("FR"))}
+      r=r.filter(x=>ok[x.v])}catch(e){}
+    const kar=x=>/karaok/i.test(x.t+x.c)?0:/instrumental|paroles|lyrics/i.test(x.t)?1:2;
+    r=r.map((x,i)=>[kar(x),i,x]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2]).slice(0,8);
+    if(r.length){cache[k]={t:Date.now(),r};LS.set("cache",cache)} return r}finally{delete enCours[k]}})()}
+const qCat=c=>c[0]+" "+c[1];
+
+/* ---------- Liaison avec les téléphones ---------- */
+const clients=BROKERS.map(u=>{const c=mqtt.connect(u,{clientId:"kh_"+rid(12),reconnectPeriod:2500,connectTimeout:8000,keepalive:20,clean:true});
+  c.on("connect",()=>{c.subscribe(T+"/c");c.publish(T+"/h",etatMsg(),{retain:true});liaison()});
+  c.on("close",liaison);c.on("error",()=>{});c.on("message",(t,m)=>{let d;try{d=JSON.parse(m.toString())}catch(e){return}recu(d)});return c});
+const pub=(t,m,o)=>clients.forEach(c=>{if(c.connected)c.publish(t,m,o||{})});
+function liaison(){const n=clients.filter(c=>c.connected).length;$("etat").textContent=n?"Téléphones reliés":"Pas de liaison avec les téléphones, nouvel essai…"}
+const court=x=>x&&{id:x.id,n:x.n,t:x.t,p:x.p};
+function etatMsg(){return JSON.stringify({ts:Date.now(),on:started,rech:!!key,play:jouant,cur:court(S.cur),q:S.q.map(court)})}
+function diffuse(){LS.set("etat",S);pub(T+"/h",etatMsg(),{retain:true})}
+setInterval(()=>pub(T+"/h",etatMsg(),{retain:true}),12000);
+addEventListener("pagehide",()=>{started=false;pub(T+"/h",etatMsg(),{retain:true})});
+const vus=new Map();
+async function recu(d){ if(!d||typeof d!=="object"||!/^\w{6,20}$/.test(d.i||"")||!/^\w{6,20}$/.test(d.p||""))return;
+  const rep=x=>{x.r=d.i;pub(T+"/p/"+d.p,JSON.stringify(x))};
+  if(vus.has(d.i)){const x=vus.get(d.i);if(x)rep(x);return}
+  vus.set(d.i,null); if(vus.size>800)vus.delete(vus.keys().next().value);
+  let x; try{x=await traite(d)}catch(e){x={err:e.message}} vus.set(d.i,x);rep(x)}
+async function traite(d){
+  if(!started)throw Error("Le karaoké n'a pas encore démarré sur le grand écran.");
+  if(d.t==="search"){const q=cut(d.q,80);if(q.length<2)throw Error("Écris au moins le titre.");return{ok:1,res:await chercher(q)}}
+  if(d.t==="del"){S.q=S.q.filter(x=>!(x.id===d.id&&x.p===d.p));maj();return{ok:1}}
+  if(d.t==="add"){const n=cut(d.n,30)||"Invité";let it;
+    const plein=()=>{if(S.q.filter(x=>x.p===d.p).length>=MAX)throw Error("Tu as déjà "+MAX+" chansons en attente. Chante d'abord !")};plein();
+    if(Number.isInteger(d.k)&&CAT[d.k]){const c=CAT[d.k],r=await chercher(qCat(c));if(!r.length)throw Error("Aucune vidéo trouvée pour ce titre.");it={t:c[1]+" — "+c[0],alts:r.map(x=>x.v)}}
+    else if(VID.test(d.v||"")){let t=cut(d.ti,110);
+      if(!t){t="Chanson choisie sur YouTube";if(key)try{const j=await api("videos",{part:"snippet,status",id:d.v});const x=(j.items||[])[0];if(!x)throw Error("Ce lien YouTube ne mène à aucune vidéo.");if(x.status.embeddable===false)throw Error("Cette vidéo refuse d'être lue ici. Essaie une autre version.");t=cut(x.snippet.title,110)}catch(e){if(/^Ce/.test(e.message))throw e}}
+      it={t,alts:[d.v,...(Array.isArray(d.alts)?d.alts:[]).filter(v=>VID.test(v)&&v!==d.v).slice(0,7)]}}
+    else throw Error("Chanson non reconnue.");
+    plein();Object.assign(it,{id:rid(8),n,p:d.p,a:0});S.q.push(it);toast(n+" chante « "+it.t+" »");maj();
+    return{ok:1,t:it.t,pos:S.q.findIndex(x=>x.id===it.id)+1}}
+  throw Error("Demande inconnue.")}
+
+/* ---------- Lecture ---------- */
+function toast(t){const e=$("toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,4500)}
+const vue=v=>{$("attente").hidden=v!=="attente";$("annonce").hidden=v!=="annonce";$("qrpetit").hidden=v==="attente";$("video").style.visibility=v==="video"?"visible":"hidden"};
+function maj(){dessine(); if(started&&!S.cur&&S.q.length)annonce();else diffuse()}
+function annonce(){S.cur=S.q.shift();S.cur.a=0;S.cur.essais=0;jouant=false;$("anom").textContent=S.cur.n;$("atitre").textContent=S.cur.t;
+  const e=$("anom");e.classList.remove("go");void e.offsetWidth;e.style.setProperty("--d",DELAI+"s");clearTimeout(timer);
+  if(auto){e.classList.add("go");timer=setTimeout(lance,DELAI*1000)}
+  vue("annonce");dessine();diffuse()}
+function lance(){clearTimeout(timer);if(!S.cur)return;if(!ytPret){timer=setTimeout(lance,700);return}
+  jouant=true;vue("video");yt.loadVideoById(S.cur.alts[S.cur.a]);dessine();diffuse()}
+function suivante(){clearTimeout(timer);S.cur=null;jouant=false;if(ytPret)yt.stopVideo();
+  if(S.q.length)annonce();else{vue("attente");dessine();diffuse()}}
+function autre(manuel){if(!S.cur)return;const n=S.cur.alts.length;S.cur.essais++;
+  if(!manuel&&S.cur.essais>=n||n<2){if(manuel)return toast("Pas d'autre version pour cette chanson.");toast("« "+S.cur.t+" » ne peut pas être lue ici. On passe à la suite.");return suivante()}
+  S.cur.a=(S.cur.a+1)%n;toast("Autre version ("+(S.cur.a+1)+" sur "+n+")");lance()}
+window.onYouTubeIframeAPIReady=()=>{yt=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{rel:0,playsinline:1,iv_load_policy:3,cc_load_policy:0,origin:location.origin},events:{
+  onReady:()=>{ytPret=true},
+  onStateChange:e=>{if(!jouant)return;if(e.data===0)suivante();if(e.data===1&&S.cur)S.cur.essais=0;$("pause").textContent=e.data===2?"Reprendre":"Pause"},
+  onError:e=>{if(!jouant)return;if(e.data===153){toast("YouTube refuse la page (erreur 153). Ouvre-la depuis son adresse GitHub.");return}autre(false)},
+  onAutoplayBlocked:()=>toast("Clique sur la vidéo pour la lancer.")}})};
+function dessine(){const f=$("file");f.textContent="";S.q.forEach((x,i)=>{const li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("span"),a=document.createElement("div");b.textContent=x.n;s.textContent=x.t;a.className="act";
+  const bt=(t,l,fn)=>{const y=document.createElement("button");y.textContent=t;y.setAttribute("aria-label",l+" : "+x.t);y.onclick=fn;a.append(y)};
+  if(i)bt("Monter","Monter",()=>{[S.q[i-1],S.q[i]]=[S.q[i],S.q[i-1]];maj()});bt("Retirer","Retirer",()=>{S.q.splice(i,1);maj()});li.append(b,s,a);f.append(li)});
+  $("vide").hidden=!!S.q.length;$("ftitre").textContent=S.q.length?"Ensuite ("+S.q.length+")":"Ensuite";
+  $("pause").disabled=$("redo").disabled=!jouant;$("autre").disabled=$("suiv").disabled=!S.cur;
+  $("auto").textContent="Enchaînement : "+(auto?"automatique":"manuel")}
+$("now").onclick=lance;$("suiv").onclick=suivante;$("autre").onclick=()=>autre(true);
+$("redo").onclick=()=>{yt.seekTo(0,true);yt.playVideo()};$("pause").onclick=()=>yt.getPlayerState()===2?yt.playVideo():yt.pauseVideo();
+$("auto").onclick=()=>{auto=!auto;LS.set("auto",auto);if(!auto){clearTimeout(timer);$("anom").classList.remove("go")}else if(S.cur&&!jouant){$("anom").classList.add("go");timer=setTimeout(lance,DELAI*1000)}dessine()};
+$("fs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+
+/* ---------- Page de départ ---------- */
+const lien=new URL("chanter.html",location.href);lien.search="";lien.hash="";lien.searchParams.set("s",room);if(P.get("brk"))lien.searchParams.set("brk",P.get("brk"));
+{const q=qrcode(0,"M");q.addData(lien.href);q.make();document.querySelectorAll("[data-qr]").forEach(e=>{e.innerHTML=q.createImgTag(8,0);e.firstChild.alt="QR code pour choisir une chanson"});$("lien").textContent="Scanne avec ton téléphone pour choisir ta chanson"}
+$("cle").value=key;
+const msg=t=>$("msg").textContent=t, prets=()=>CAT.filter(c=>cache[norm(qCat(c))]).length;
+const info=()=>{$("prepinfo").textContent=prets()+" titres prêts sur "+CAT.length+". La préparation utilise une recherche par titre, sur les 100 offertes chaque jour : fais-la la veille.";$("vider").hidden=!S.q.length;$("vider").textContent="Vider la file ("+S.q.length+")"};info();
+async function verifCle(){key=$("cle").value.trim();LS.set("cle",key);if(!key)return;await api("videos",{part:"id",id:"dQw4w9WgXcQ"})}
+$("vider").onclick=()=>{S.q=[];LS.set("etat",S);info()};
+$("prep").onclick=async()=>{const b=$("prep");b.disabled=$("go").disabled=true;try{msg("Vérification de la clé…");await verifCle();if(!key)throw Error("Colle d'abord ta clé YouTube.");let rate=0;
+   for(const c of CAT){if(cache[norm(qCat(c))])continue;msg("Je cherche « "+c[1]+" »…");if(!(await chercher(qCat(c))).length)rate++;info()}
+   msg(rate?"Liste prête, sauf "+rate+" titre(s) sans vidéo.":"La liste est prête.")}catch(e){msg(e.quota?"Les 100 recherches du jour sont épuisées. Reprends demain après 9 h : les titres déjà prêts sont gardés.":e.message)}info();b.disabled=$("go").disabled=false};
+let sansCle=false;
+$("go").onclick=async()=>{msg("Vérification…");try{await verifCle()}catch(e){if(!e.quota)return msg(e.message)}
+  if(!key&&!sansCle){sansCle=true;return msg("Sans clé, les invités ne pourront que coller des liens YouTube. Clique encore pour démarrer ainsi.")}
+  started=true;$("depart").hidden=true;$("scene").hidden=false;vue("attente");
+  const s=document.createElement("script");s.src="https://www.youtube.com/iframe_api";s.onerror=()=>toast("YouTube ne se charge pas. Vérifie la connexion.");document.head.append(s);
+  if(navigator.wakeLock){const w=()=>document.visibilityState==="visible"&&navigator.wakeLock.request("screen").catch(()=>{});w();document.addEventListener("visibilitychange",w)}
+  maj()};
+</script></body></html>
