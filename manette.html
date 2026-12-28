@@ -1,0 +1,140 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Les jeux de Sébastien</title>
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap");
+:root{--encre:#1d1838;--papier:#fffdf6;--menthe:#7fdcb8;--jaune:#ffcb3d;--lilas:#bda6ff;--corail:#ff8367;--fond:var(--menthe)}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html{background:var(--fond);-webkit-text-size-adjust:100%}
+body{font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--encre);background:var(--fond);font-weight:500;transition:background .35s}
+[data-j=d]{--fond:var(--jaune)}[data-j=b]{--fond:var(--lilas)}[data-j=u]{--fond:var(--corail)}
+h1,h2,h3,b,button{font-weight:800}h1,h2{line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+button,input,select{font:inherit;color:inherit}button{font-weight:700}
+button{cursor:pointer;border:0;background:var(--encre);color:var(--papier);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:4px solid var(--papier);outline-offset:2px}
+.c0{--c:#ff8367}.c1{--c:#69b7ff}.c2{--c:#ffcb3d}.c3{--c:#c7a9ff}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+body{min-height:100dvh;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--encre);color:var(--papier)}
+header b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}header span{white-space:nowrap;font-variant-numeric:tabular-nums}
+main{flex:1;display:flex;flex-direction:column;gap:14px;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-width:560px;width:100%;margin:0 auto}
+.mil{justify-content:center;text-align:center}h1{font-size:2.3rem}h2{font-size:1.75rem}p{font-size:1.1rem;line-height:1.4}
+input{width:100%;padding:16px;font-size:1.25rem;border:3px solid var(--encre);border-radius:14px;background:var(--papier);user-select:text;-webkit-user-select:text}
+.gros{padding:17px;font-size:1.2rem;border-radius:14px;width:100%}
+.opt{background:var(--papier);color:var(--encre);border:3px solid var(--encre);border-radius:14px;padding:14px 16px;text-align:left;font-size:1.12rem;width:100%;line-height:1.25}
+.opt.ok{background:var(--encre);color:var(--papier)}.opts{display:grid;gap:10px}.deux{grid-template-columns:1fr 1fr}.deux .opt{text-align:center}
+.eq{background:var(--c)}.eq.ok{background:var(--c);color:var(--encre);box-shadow:0 0 0 4px var(--papier),0 0 0 7px var(--encre)}
+.note{min-height:1.6em;font-weight:700}.ch{font-size:4rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+#tap{flex:1;min-height:55dvh;border-radius:28px;font-size:2.1rem;padding:20px;width:100%;touch-action:none}#tap:active{transform:scale(.985)}
+#tap.vert{background:#0b7a4b}#tap.rouge{background:#a3172e}
+#toile{width:100%;aspect-ratio:1;background:#fff;border-radius:14px;border:3px solid var(--encre);touch-action:none;display:block;max-height:62dvh;max-width:62dvh;margin:0 auto}
+.outils{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.outils button{height:44px;min-width:44px;border-radius:12px;border:3px solid var(--encre);padding:0 12px}
+.coul{width:44px;padding:0!important}.outils .on{box-shadow:0 0 0 3px var(--papier),0 0 0 6px var(--encre)}
+.grille{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.grille button{background:var(--papier);aspect-ratio:1;border-radius:12px;font-size:1.9rem;padding:0}
+.indice{font-size:1.5rem;font-weight:800;letter-spacing:.16em;overflow-wrap:anywhere}
+#pause{position:fixed;inset:0;background:var(--encre);color:var(--papier);display:grid;place-items:center;font-size:2rem;font-weight:800;z-index:5}
+#lien{background:var(--papier);padding:8px 16px;text-align:center;font-weight:700}
+#tap.eq{box-shadow:inset 0 0 0 5px var(--encre)}
+</style></head><body>
+<header><b id="moi">Les jeux de Sébastien</b><span id="hd"></span></header><div id="lien" role="status" hidden></div>
+<main id="m" class="mil"><h2>Connexion au grand écran…</h2></main><div id="pause" hidden>Pause</div>
+<script src="lib/mqtt.min.js"></script><script>
+const $=id=>document.getElementById(id),P=new URLSearchParams(location.search),room=P.get("s")||"";
+const LS={get(k){try{return localStorage.getItem("jeux_"+k)}catch(e){return null}},set(k,v){try{localStorage.setItem("jeux_"+k,v)}catch(e){}}};
+const rid=n=>{const a="abcdefghjkmnpqrstuvwxyz23456789";return Array.from(crypto.getRandomValues(new Uint8Array(n)),x=>a[x%a.length]).join("")};
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const BROKERS=P.get("brk")?P.get("brk").split(","):["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt","wss://test.mosquitto.org:8081/mqtt"];
+let pid=LS.get("pid");if(!pid){pid=rid(12);LS.set("pid",pid)}
+let nom=LS.get("nom")||"",M=null,E=null,vu=0,cle=null,fin=0,nett=[],etape=0;
+const T="jeux26/"+room,att={},m=$("m");
+const clients=/^\w{6,20}$/.test(room)?BROKERS.map(u=>{const c=mqtt.connect(u,{clientId:"jp_"+rid(12),reconnectPeriod:2500,connectTimeout:8000,keepalive:20,clean:true});
+  c.on("connect",()=>c.subscribe([T+"/h",T+"/p/"+pid]));c.on("error",()=>{});
+  c.on("message",(t,b)=>{let d;try{d=JSON.parse(b.toString())}catch(e){return}
+    if(t===T+"/h"){if(E&&d.ts<=E.ts)return;E=d;vu=Date.now();etat()}else if(att[d.r]){const f=att[d.r];delete att[d.r];f(d)}});return c}):[];
+const jette=d=>{d.p=pid;const s=JSON.stringify(d);clients.forEach(c=>c.connected&&c.publish(T+"/c",s))};
+function envoie(d){return new Promise((ok,ko)=>{d.i=rid(12);let n=0;
+  const go=()=>{if(!att[d.i])return;if(n++>8){delete att[d.i];return ko(Error("Le grand écran ne répond pas. Vérifie ta connexion."))}jette(d);setTimeout(go,n<3?900:2200)};
+  att[d.i]=r=>r.err?ko(Error(r.err)):ok(r);go()})}
+const reste=()=>Math.max(0,fin-Date.now());
+const apres=(f,ms)=>{const t=setTimeout(f,ms);nett.push(()=>clearTimeout(t))},chaque=(f,ms)=>{const t=setInterval(f,ms);nett.push(()=>clearInterval(t))};
+const vib=x=>{try{navigator.vibrate&&navigator.vibrate(x)}catch(e){}};
+function ecran(h,mil){m.className=mil?"mil":"";m.innerHTML=h;scrollTo(0,0)}
+function etat(){
+  if(E.left!=null)fin=Date.now()+E.left;$("pause").hidden=!E.pz;
+  document.body.dataset.j=document.documentElement.dataset.j=E.g||"";
+  if(!E.on){cle=null;return ecran("<h2>Le grand écran est fermé</h2><p>La partie reprendra ici dès qu'il sera rouvert.</p>",1)}
+  if(E.k!==cle){cle=E.k;ouvre()}else if(VUES[E.ph]&&VUES[E.ph].maj)VUES[E.ph].maj(E.d||{})}
+async function ouvre(){const k=cle;nett.forEach(f=>f());nett=[];
+  if(!nom)return inscription();
+  try{const r=await envoie({t:"join",n:nom});if(k!==cle)return;M=r;entete();const v=VUES[E.ph];v?v.go(E.d||{},r.x||{}):ecran("<h2>Regarde le grand écran</h2>",1)}
+  catch(e){if(k===cle){ecran("<h2>"+esc(e.message)+"</h2><button class='gros' id='re'>Réessayer</button>",1);$("re").onclick=ouvre}}}
+function entete(){if(!M)return;$("moi").textContent=M.n+(M.e!=null&&E.eqs?" · "+E.eqs[M.e]:"");$("hd").textContent=M.sc+" pts"}
+function inscription(){ecran(`<h1>Les jeux de Sébastien</h1><form id="f" style="display:grid;gap:12px"><label for="n"><p>Ton prénom, tel qu'il s'affichera sur le grand écran</p></label><input id="n" maxlength="16" autocomplete="given-name" required value="${esc(nom)}"><button class="gros">Entrer dans la partie</button></form>`,1);
+  $("f").onsubmit=e=>{e.preventDefault();const v=$("n").value.trim();if(!v)return;nom=v;LS.set("nom",v);ecran("<h2>Connexion…</h2>",1);ouvre();veille()}}
+let wl;async function veille(){try{wl=await navigator.wakeLock.request("screen")}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){veille();if(E)jette({t:"ping"})}});addEventListener("pointerdown",()=>{if(!wl||wl.released)veille()});
+setInterval(()=>{if(M)jette({t:"ping"})},9000);
+setInterval(()=>{const l=$("lien"),h=!E?clients.length&&!clients.some(c=>c.connected)?"Recherche du réseau…":"":Date.now()-vu>22000?"Liaison perdue avec le grand écran, nouvel essai…":"";l.textContent=h;l.hidden=!h},1500);
+const pts=n=>n>0?"+"+n+" points":n<0?n+" points":"Pas de point cette fois";
+const bilan=(titre,x)=>`<h2>${titre}</h2><div class="ch">${x.gain>0?"+"+x.gain:x.gain||0}</div><p>${esc(x.txt||(x.gain?"points":pts(0)))}</p><p>Total : <b>${M.sc} points</b>, ${M.rg===1?"1re":M.rg+"e"} place sur ${M.nb}</p>`;
+/* --- séries de cases (calcul, intrus) --- */
+function serie(items,rendu){let i=0,pen=0;const t0=performance.now();
+  const pas=()=>{if(i>=items.length){const ms=Math.round(performance.now()-t0+pen);ecran(`<h2>Terminé !</h2><div class="ch">${(ms/1000).toFixed(1).replace(".",",")} s</div><p>pénalités comprises</p>`,1);return envoie({t:"duel",v:ms}).catch(()=>{})}
+    rendu(items[i],i,(b,juste)=>{if(juste){i++;jette({t:"pg",n:i,k:cle});pas()}else{pen+=2000;b.disabled=true;vib(80);const n=$("nt");if(n)n.textContent="Raté : 2 secondes de pénalité"}})};pas()}
+const VUES={
+ accueil:{go(d){const eq=E.eqs?`<p>Choisis ton équipe</p><div class="opts deux">${E.eqs.map((n,i)=>`<button class="opt eq c${i} ${i===M.e?"ok":""}" data-e="${i}">${esc(n)}</button>`).join("")}</div>`:"";
+   ecran(`<h1>Tu es dans la partie, ${esc(M.n)}</h1>${eq}<p>${M.sc?`${M.sc} points, ${M.rg===1?"1re":M.rg+"e"} place sur ${M.nb}.`:"Le jeu démarre depuis le grand écran."}</p><p>Garde cette page ouverte.</p><button class="opt" id="chg" style="text-align:center">Changer de prénom</button>`,1);
+   m.querySelectorAll("[data-e]").forEach(b=>b.onclick=async()=>{try{M=await envoie({t:"eq",e:+b.dataset.e});entete();VUES.accueil.go(d)}catch(e){}});
+   $("chg").onclick=inscription}},
+ regarde:{go(d){ecran(`<h2>${esc(d.t||"Regarde le grand écran")}</h2>${d.s?`<p>${esc(d.s)}</p>`:""}`,1)}},
+ /* ---- dessin ---- */
+ d_choix:{go(d,x){if(!x.mots)return ecran(`<h2>${esc(d.nom)} choisit son mot</h2><p>Prépare-toi à deviner.</p>`,1);vib([150,80,150]);
+   ecran(`<h2>À toi de dessiner. Quel mot ?</h2><div class="opts">${x.mots.map((w,i)=>`<button class="opt" data-w="${i}">${esc(w)}<br><small>${["Facile","Moyen","Difficile : ton dessin rapporte plus"][i]}</small></button>`).join("")}</div>`,1);
+   m.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{m.querySelectorAll("button").forEach(z=>z.disabled=true);envoie({t:"mot",w:+b.dataset.w}).catch(()=>{})})}},
+ d_dessin:{go(d,x){x.mot?dessine(x.mot):x.ok?ecran("<h2>Bien joué, tu as trouvé !</h2><p>Chut, laisse chercher les autres.</p>",1):devine(d)},maj(d){const i=$("ind");if(i)i.textContent=d.ind}},
+ d_fin:{go(d,x){ecran(bilan("C'était : "+esc(d.mot),x),1)}},
+ /* ---- bluff ---- */
+ b_ecrit:{go(d,x){ecran(`<h2>${esc(d.q)}</h2><p>Invente une fausse réponse crédible pour piéger les autres.</p><form id="f" style="display:grid;gap:12px"><label for="n" hidden>Ton bluff</label><input id="n" maxlength="45" autocomplete="off" enterkeyhint="send" placeholder="Ton bluff" value="${esc(x.txt||"")}"><button class="gros">${x.txt?"Remplacer mon bluff":"Envoyer mon bluff"}</button></form><p class="note" id="nt" role="status">${x.txt?"Bluff envoyé.":""}</p>`);
+   $("f").onsubmit=async e=>{e.preventDefault();const v=$("n").value.trim(),b=m.querySelector("button");if(!v)return;b.disabled=true;$("nt").textContent="Envoi…";
+     try{await envoie({t:"bluff",x:v});if(!$("nt"))return;$("nt").textContent="Bluff envoyé. Tu peux encore le changer.";b.textContent="Remplacer mon bluff";$("n").blur()}catch(er){if($("nt"))$("nt").textContent=er.message}b.disabled=false}}},
+ b_vote:{go(d,x){ecran(`<h2>Où est la vraie réponse ?</h2><p>${esc(d.q)}</p><div class="opts">${d.o.map((o,i)=>i===x.mien?"":`<button class="opt ${x.v===i?"ok":""}" data-o="${i}">${esc(o)}</button>`).join("")}</div><p class="note" id="nt" role="status">${x.non?"Ton bluff n'a pas été tiré au sort. Il sera prioritaire la prochaine fois.":""}</p>`);
+   const bs=m.querySelectorAll("[data-o]");bs.forEach(b=>b.onclick=async()=>{bs.forEach(z=>z.classList.toggle("ok",z===b));$("nt").textContent="Envoi…";try{await envoie({t:"vote",o:+b.dataset.o});if($("nt"))$("nt").textContent="Vote enregistré. Tu peux encore changer."}catch(e){if($("nt"))$("nt").textContent=e.message}})}},
+ b_fin:{go(d,x){ecran(bilan(x.vrai?"Tu as trouvé la vraie réponse":x.vote?"Tu t'es fait avoir":"Fin de la manche",x),1)}},
+ /* ---- duels ---- */
+ u_intro:{go(d,x){vib(100);ecran(`<h1>${esc(d.nom)}</h1><p>${esc(d.regle)}</p>${x.camp!=null?`<div class="opt eq c${x.camp}" style="text-align:center"><b>Tu tires pour le camp ${["corail","bleu"][x.camp]}</b></div>`:""}`,1)}},
+ u_reflexe:{go(d,x){if(x.fait)return fait();ecran('<button id="tap" class="rouge">Attends le vert…</button>');const b=$("tap");let t0=0,f=0;
+   apres(()=>requestAnimationFrame(()=>{if(f)return;b.className="vert";b.textContent="Appuie !";t0=performance.now()}),Math.max(300,d.go-(d.tot*1000-reste())));
+   b.onpointerdown=()=>{if(f)return;f=1;const r=t0?Math.round(performance.now()-t0):null;b.disabled=true;b.textContent=r==null?"Trop tôt !":r+" millisecondes";vib(40);envoie({t:"duel",v:r}).catch(()=>{})}}},
+ u_calcul:{go(d,x){if(x.fait)return fait();serie(d.it,(q,i,rep)=>{ecran(`<p>Calcul ${i+1} sur ${d.it.length}</p><div class="ch" style="text-align:center">${q.q}</div><div class="opts deux">${q.o.map(o=>`<button class="opt" style="font-size:1.8rem;padding:22px">${o}</button>`).join("")}</div><p class="note" id="nt" role="status"></p>`,1);m.querySelectorAll(".opt").forEach((b,j)=>b.onclick=()=>rep(b,q.o[j]===q.r))})}},
+ u_intrus:{go(d,x){if(x.fait)return fait();serie(d.it,(q,i,rep)=>{ecran(`<p>Trouve l'intrus, grille ${i+1} sur ${d.it.length}</p><div class="grille">${Array.from({length:25},(_,j)=>`<button>${j===q.p?q.b:q.a}</button>`).join("")}</div><p class="note" id="nt" role="status"></p>`,1);m.querySelectorAll(".grille button").forEach((b,j)=>b.onclick=()=>rep(b,j===q.p))})}},
+ u_chrono:{go(d,x){if(x.fait)return fait();ecran(`<h2 style="text-align:center">Arrête-toi à ${d.c} secondes</h2><button id="tap">Démarrer</button>`);const b=$("tap");let t0=0,f=0;
+   b.onpointerdown=()=>{if(f)return;if(!t0){t0=performance.now();b.textContent="Compte dans ta tête… Stop !";b.className="rouge";return}const r=Math.round(performance.now()-t0);if(r<400)return;f=1;b.disabled=true;b.className="";b.textContent=(r/1000).toFixed(2).replace(".",",")+" secondes";envoie({t:"duel",v:Math.abs(r-d.c*1000),r}).catch(()=>{})}}},
+ u_corde:{go(d,x){ecran(`<button id="tap" class="eq c${x.camp||0}" style="color:var(--encre)">Tire !<br><span class="ch" id="nb">0</span></button>`);let n=0;$("tap").onpointerdown=()=>{if(!reste())return;n++;$("nb").textContent=n};chaque(()=>jette({t:"pg",n,k:cle}),300)}},
+ u_buzz:{go(d,x){const b0=x.bloque;ecran(`<h2 style="text-align:center">${esc(d.q)}</h2><button id="tap" ${b0?"disabled":""}>${b0?"Tu as déjà tenté ta chance":"Buzzer"}</button>`);const b=$("tap"),t0=performance.now();if(b0)return;
+   b.onpointerdown=()=>{b.disabled=true;vib(60);b.textContent="Buzzé !";envoie({t:"buzz",ms:Math.round(performance.now()-t0)}).catch(()=>{})}}},
+ u_rep:{go(d,x){if(!x.o)return ecran(`<h2>${esc(d.nom)} a buzzé</h2><p>${esc(d.q)}</p>`,1);vib([100,60,100]);ecran(`<h2>À toi, vite !</h2><p>${esc(d.q)}</p><div class="opts">${d.o.map((o,i)=>d.non.includes(i)?"":`<button class="opt" data-o="${i}">${esc(o)}</button>`).join("")}</div>`,1);
+   m.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>{m.querySelectorAll("button").forEach(z=>z.disabled=true);b.classList.add("ok");envoie({t:"rep",o:+b.dataset.o}).catch(()=>{})})}},
+ u_fin:{go(d,x){ecran(bilan(esc(d.nom),x),1)}},
+ podium:{go(d,x){ecran(`<h1>${M.rg===1?"Victoire !":"Tu termines "+M.rg+"e sur "+M.nb}</h1><div class="ch">${M.sc}</div><p>points${x.eq?". "+esc(x.eq):""}</p><p>Merci d'avoir joué.</p>`,1)}}
+};
+const fait=()=>ecran("<h2>C'est fait</h2><p>On attend les autres.</p>",1);
+function devine(d){ecran(`<h2>${esc(d.nom)} dessine</h2><p class="indice" id="ind">${esc(d.ind)}</p><form id="f" style="display:grid;gap:12px"><label for="n" hidden>Ta réponse</label><input id="n" maxlength="40" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="Ta réponse"><button class="gros">Proposer</button></form><p class="note" id="nt" role="status"></p>`);
+  $("f").onsubmit=async e=>{e.preventDefault();const v=$("n").value.trim();if(!v)return;$("n").value="";$("n").focus();
+    try{const r=await envoie({t:"dev",x:v});if(!$("nt"))return;if(r.res==="oui"){vib([60,40,60]);$("n").blur();ecran(`<h2>Trouvé !</h2><div class="ch">+${r.pts}</div><p>Chut, laisse chercher les autres.</p>`,1)}else $("nt").textContent=r.res==="presque"?"« "+v+" » : tu chauffes !":"« "+v+" » : non"}catch(er){if($("nt"))$("nt").textContent=er.message}}}
+function dessine(mot){
+  const CO=["#1d1838","#e0253f","#ff8a00","#ffd21f","#1f9d55","#2f7de1","#8a4fff","#8b5a2b","#ff9ec4","#ffffff"];
+  ecran(`<h2 style="text-align:center">${esc(mot)}</h2><canvas id="toile" width="800" height="800" aria-label="Zone de dessin"></canvas><div class="outils">${CO.map((c,i)=>`<button class="${i===9?"":"coul"} ${i?"":"on"}" data-c="${c}" style="background:${c}" aria-label="${i===9?"Gomme":"Couleur "+(i+1)}">${i===9?"<span style='color:#1d1838'>Gomme</span>":""}</button>`).join("")}<button data-w="10">Fin</button><button data-w="26" >Épais</button><button id="un">Annuler</button><button id="cl">Effacer tout</button></div>`);
+  const cv=$("toile"),g=cv.getContext("2d");let L=[],cur=null,co=CO[0],w=10,rev=0,envoyes=0,id=Date.now()%1e8;const k=cle;
+  const trait=s=>{g.strokeStyle=g.fillStyle=s.c;g.lineWidth=s.w*.8;g.lineCap=g.lineJoin="round";g.beginPath();g.moveTo(s.p[0]*.8,s.p[1]*.8);for(let i=2;i<s.p.length;i+=2)g.lineTo(s.p[i]*.8,s.p[i+1]*.8);if(s.p.length===2)g.lineTo(s.p[0]*.8+.1,s.p[1]*.8);g.stroke()};
+  const tout=()=>{g.fillStyle="#fff";g.fillRect(0,0,800,800);L.forEach(trait)};tout();
+  const pos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*1000,(e.clientY-r.top)/r.height*1000].map(v=>Math.round(Math.max(0,Math.min(1000,v))))};
+  const pousse=s=>envoie({t:"tr",k,r:++rev,o:L.map(x=>x.i),s}).catch(()=>{});
+  cv.onpointerdown=e=>{if(cur)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}cur={i:id++,c:co,w,p:pos(e),q:e.pointerId};envoyes=0;trait(cur)};
+  cv.onpointermove=e=>{if(!cur||e.pointerId!==cur.q)return;const ev=e.getCoalescedEvents?e.getCoalescedEvents():[];(ev.length?ev:[e]).forEach(z=>{const[x,y]=pos(z),n=cur.p.length;if(Math.hypot(x-cur.p[n-2],y-cur.p[n-1])>5)cur.p.push(x,y)});trait(cur)};
+  const up=e=>{if(!cur||e.pointerId!==cur.q)return;const s=cur;cur=null;delete s.q;L.push(s);pousse(s)};cv.onpointerup=cv.onpointercancel=up;
+  chaque(()=>{if(cur&&cur.p.length>envoyes){jette({t:"lv",k,s:cur.i,c:cur.c,w:cur.w,a:envoyes,p:cur.p.slice(envoyes)});envoyes=cur.p.length}},90);
+  m.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{co=b.dataset.c;m.querySelectorAll("[data-c]").forEach(z=>z.classList.toggle("on",z===b))});
+  m.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{w=+b.dataset.w;m.querySelectorAll("[data-w]").forEach(z=>z.classList.toggle("on",z===b))});m.querySelector("[data-w]").classList.add("on");
+  $("un").onclick=()=>{L.pop();tout();pousse(null)};$("cl").onclick=()=>{L=[];tout();pousse(null)}}
+if(!clients.length)ecran("<h1>Les jeux de Sébastien</h1><p>Scanne le QR code du grand écran pour entrer dans la partie.</p>",1);
+</script></body></html>
